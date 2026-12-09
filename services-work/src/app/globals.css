@@ -1,0 +1,1083 @@
+@import '@fontsource-variable/inter';
+@import '@fontsource-variable/bricolage-grotesque/wdth.css';
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    /* Danika brand palette: the ONLY place colour values live (space-separated RGB channels for Tailwind alpha support).
+       Brick red + deep brick + warm cream + white + warm grey. Hex equivalents in comments. */
+    --c-primary: 143 51 40;          /* #8F3328 primary brick red: header, CTAs, accents, links */
+    --c-primary-dark: 112 40 32;     /* #702820 deep brick: headings, body text, footer, hover/pressed */
+    --c-gold: 233 191 21;            /* #E9BF15 the logo's gold spark: used only as the single fill accent inside the "Why Danika" icons */
+    --c-background: 245 242 239;     /* #F5F2EF warm grey: page + alternating section backgrounds */
+    --c-surface: 255 255 255;        /* #FFFFFF cards, forms, menus */
+    --c-surface-muted: 233 226 218;  /* #E9E2DA warm grey: borders, dividers, input outlines */
+    --c-text: 112 40 32;             /* = deep brick */
+    --c-text-secondary: 118 91 84;   /* #765B54 supporting text only (5.6:1 on cream, 6.2:1 on white) */
+    --c-border: 233 226 218;         /* = warm grey */
+    --c-error: 179 38 30;            /* #B3261E semantic validation error only (6.9:1 on white) */
+    /* Shared corner radius for every button, field, card, menu and widget (see tailwind.config.ts). */
+    --ui-radius: 8px;
+    /* Sticky header bar height: the single source for the bar, the drawer offset and anchor scroll offsets. */
+    --header-shrink: 8px;         /* how much the bar gets shorter once the page is scrolled (see .header-shell) */
+    --logo-shrink: .88;           /* logo scale while the bar is shrunk */
+    --header-h: 4rem;             /* 64px on phones, 80px from 768px, 96px from 1100px */
+    /* Page content width: the single source for `.container-x` (and anything that must line up with its edge). Gutters are 1rem / 1.5rem / 2rem inside it. */
+    --container-max: 1240px;
+
+    /* MOTION SYSTEM: the only place animation values live. Tailwind (duration-*, ease-*, shadow-*) and the utilities
+       below all read these, so durations, easing, lift, reveal distance and stagger can never drift apart. */
+    --dur-fast: 150ms;            /* colour / tint changes */
+    --dur-base: 220ms;            /* hover lift, buttons, arrows, menus */
+    --dur-reveal: 600ms;          /* scroll reveal */
+    --dur-image: 700ms;           /* slow, calm image zoom */
+    --ease-out: cubic-bezier(.22, .61, .36, 1);
+    --reveal-y: 10px;             /* scroll-reveal travel */
+    --dur-scroll: 260ms;          /* scroll reveal of sections/cards (the hero's `rise` keeps --dur-reveal) */
+    --scroll-y: 20px;             /* scroll-reveal travel (the hero's `rise` keeps --reveal-y) */
+    --stagger: 60ms;              /* delay between siblings (see src/lib/motion.ts) */
+    --lift-sm: -1px;              /* buttons */
+    --lift: -2px;                 /* cards */
+    --nudge: 4px;                 /* arrow travel on hover */
+    --zoom: 1.03;                 /* image hover scale (1.03-1.05) */
+    --icon-zoom: 1.05;            /* custom illustration scale */
+    /* CARD INTERACTION: one language for service, project, blog and review cards (lift = --lift, zoom = --zoom above). */
+    --card-dur: 260ms;            /* lift, shadow and border move together */
+    --card-img-dur: 600ms;        /* slow, calm image zoom */
+    --card-ease: var(--ease-out);
+    --card-press: .992;           /* pressed state (existing behaviour, one value) */
+    --card-border-hover: rgb(var(--c-primary) / .30);
+    --card-shadow-hover: inset 0 1px 0 rgb(255 255 255 / .95), 0 2px 4px rgb(var(--c-primary-dark) / .08), 0 12px 20px -12px rgb(var(--c-primary-dark) / .30);
+  }
+  @media (min-width: 768px) { :root { --header-h: 5rem; --header-shrink: 10px; } }
+  @media (min-width: 1100px) { :root { --header-h: 6rem; --header-shrink: 12px; } }  /* 96px */
+  html {
+    scroll-behavior: smooth;
+    scroll-padding-top: calc(var(--header-h) + 1rem);   /* anchors land clear of the sticky header */
+    scrollbar-gutter: stable;     /* scroll-locking the page (open drawer) never shifts the layout */
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    @apply bg-white font-sans text-base leading-relaxed text-fg antialiased;
+    overflow-x: clip;
+  }
+  h1, h2, h3, h4 {
+    @apply font-heading font-bold text-primary-dark;
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+  }
+  p { text-wrap: pretty; }
+  :focus-visible {
+    /* brick ring on light surfaces, white ring on brick surfaces (`.on-red`) */
+    outline: 3px solid rgb(var(--c-primary));
+    outline-offset: 2px;
+  }
+  .on-red :focus-visible { outline-color: #fff; }
+  .on-light :focus-visible { outline-color: rgb(var(--c-primary)); }   /* white panels inside a red ancestor (menus, drawer) */
+  ::selection { background: rgb(var(--c-primary)); color: #fff; }
+  /* Breadcrumb links: a comfortable tap area (about 30px tall) without moving anything. */
+  nav[aria-label='Breadcrumb'] a { display: inline-block; padding-block: .4rem; margin-block: -.4rem; }
+}
+
+@layer components {
+  .container-x { @apply mx-auto w-full max-w-[var(--container-max)] px-4 sm:px-6 lg:px-8; }
+  /* Header bar: wider than the 1240px content column and with fluid gutters, so the logo and CTA sit closer to the screen edges
+     on large displays instead of floating in empty space (no max-width cap; gutters scale fluidly). Device safe-area insets are always respected. */
+  .header-bar {
+    margin-inline: auto; width: 100%; max-width: none;
+    padding-inline: max(1rem, env(safe-area-inset-left, 0px)) max(1rem, env(safe-area-inset-right, 0px));
+  }
+  @media (min-width: 640px) { .header-bar { padding-inline: max(1.5rem, env(safe-area-inset-left, 0px)) max(1.5rem, env(safe-area-inset-right, 0px)); } }
+  @media (min-width: 1024px) { .header-bar { padding-inline: max(1.5rem, env(safe-area-inset-left, 0px)) max(1.5rem, env(safe-area-inset-right, 0px)); } }
+  @media (min-width: 1280px) { .header-bar { padding-inline: max(clamp(2rem, 3.5vw, 4.5rem), env(safe-area-inset-left, 0px)) max(clamp(2rem, 3.5vw, 4.5rem), env(safe-area-inset-right, 0px)); } }
+  /* One vertical rhythm for every band: 40px phones, ~54px tablet, 64px from 1024px up (fluid, no jumps), so laptops and desktops share the same 64px reference.
+     Every section uses it, with no per-section overrides. */
+  .section, .pad-y { padding-block: clamp(2.5rem, 1.54rem + 3.85vw, 4rem); }
+  /* Gap between a section's heading block and the content under it: 24px phones to 32px from 1024px up. One value for every band. */
+  .section-body { margin-top: clamp(1.5rem, 0.67rem + 2.08vw, 2rem); }
+  .eyebrow { @apply mb-3 inline-flex items-center gap-2.5 text-[0.8125rem] font-bold text-primary sm:text-sm; }
+  .eyebrow::before { content: ''; @apply h-1 w-7 bg-primary; }
+  /* On brick / deep-brick bands the bar would be brick-on-brick (invisible, yet it still indents the text), so it turns white there. */
+  :is(.bg-primary, .bg-primary-dark, .on-red) .eyebrow::before { background-color: rgb(255 255 255 / .85); }
+  .display { font-family: 'Bricolage Grotesque Variable', ui-sans-serif, system-ui, sans-serif; font-stretch: 78%; font-weight: 800; line-height: .95; letter-spacing: -0.012em; text-wrap: balance; }
+  /* Type scale: h1 48-88px, h2 36-64px, h3 28-48px, h4 20-24px (row and card titles). */
+  .h1 { @apply display text-[clamp(3rem,10.5vw,5.5rem)]; }
+  /* Interior page H1: one scale for every non-home page. 31px phones, ~41px tablets, 46px to 60px desktops, always a clear step above .h2 (30-48px) and below the homepage hero (up to 72px). Looser leading and tracking on small screens, tighter on large; the 16em measure keeps long titles to balanced 2-3 line blocks. Page-level colour and margin utilities still apply. */
+  .page-h1 { @apply display; max-width: 16em; font-size: clamp(1.9375rem, 1.35rem + 2.5vw, 2.75rem); line-height: 1.06; letter-spacing: -0.01em; overflow-wrap: break-word; }
+  @media (min-width: 1024px) { .page-h1 { font-size: clamp(2.875rem, 0.875rem + 3.125vw, 3.75rem); line-height: 1.03; letter-spacing: -0.015em; } }
+  /* Section title: the one h2 scale for every band (30px phones to 48px desktop), so hierarchy is identical down the page. */
+  .h2 { @apply display text-primary-dark; font-size: clamp(1.875rem, 1.3rem + 2.6vw, 3rem); line-height: 1.02; }
+  .h3 { @apply display text-primary-dark text-[clamp(1.75rem,1.2rem+2.2vw,3rem)]; }
+  .h3-compact { @apply display text-primary-dark text-[clamp(1.75rem,1.3rem+1.4vw,2.5rem)]; }
+  .h4 { @apply font-heading text-xl font-bold leading-tight sm:text-2xl; }
+  .lead { @apply mt-3 max-w-[38rem] text-base leading-relaxed text-fg-soft sm:text-[1.0625rem]; }
+  .blueprint { background-image: none; }
+  /* Hero scrim over the video. Lighter than before so the footage reads clearly; brick stays an accent, not the whole section.
+     Phones/tablets: a soft dark shade behind the headline block, then a fade to solid deep brick where the callback form starts.
+     From lg: the shade runs left to right (strong behind the headline and copy, nearly clear on the right), plus a short fade to
+     solid deep brick at the bottom so the hero continues straight into the next brick section. */
+  .hero-scrim { background-image:
+    linear-gradient(180deg, rgb(var(--c-primary-dark) / 0) 42%, rgb(var(--c-primary-dark) / .86) 80%, rgb(var(--c-primary-dark) / 1) 100%),
+    linear-gradient(180deg, rgb(34 12 9 / .66) 0%, rgb(34 12 9 / .56) 45%, rgb(34 12 9 / .44) 100%); }
+  @media (min-width: 1024px) { .hero-scrim { background-image:
+    linear-gradient(180deg, rgb(var(--c-primary-dark) / 0) 56%, rgb(var(--c-primary-dark) / .62) 82%, rgb(var(--c-primary-dark) / 1) 100%),
+    linear-gradient(90deg, rgb(34 12 9 / .78) 0%, rgb(34 12 9 / .62) 38%, rgb(34 12 9 / .22) 68%, rgb(34 12 9 / .06) 100%); } }
+  .card {
+    @apply rounded-card border border-line bg-white shadow-card;
+  }
+  /* Shared card interaction (hover-capable pointers only: touch screens never get a stuck lifted card).
+     .card-hover, .motion-lift and .card-interactive are the same behaviour: 2px lift, shadow and border move together, one duration, one easing. */
+  .card-hover, .card-interactive { transition: transform var(--card-dur) var(--card-ease), box-shadow var(--card-dur) var(--card-ease), border-color var(--card-dur) var(--card-ease); }
+  @media (hover: hover) {
+    .card-hover:hover, .card-interactive:hover { transform: translateY(var(--lift)); border-color: var(--card-border-hover); box-shadow: var(--card-shadow-hover); }
+  }
+
+  /* ---- Motion utilities (all values come from the tokens in :root) ---- */
+  /* Hover lift for cards and buttons. Hover-capable pointers only, so touch screens never get a stuck lifted card. */
+  .motion-lift { transition: transform var(--card-dur) var(--card-ease), box-shadow var(--card-dur) var(--card-ease), border-color var(--card-dur) var(--card-ease); }
+  @media (hover: hover) { .motion-lift:hover { transform: translateY(var(--lift)); border-color: var(--card-border-hover); box-shadow: var(--card-shadow-hover); } }
+  .motion-lift:active { transform: translateY(0) scale(var(--card-press)); transition-duration: var(--dur-fast); }
+
+  /* Button: colour, a small lift and a soft pressed state. Arrows inside travel a few pixels. */
+  .btn-motion { transition: background-color var(--dur-base) var(--ease-out), border-color var(--dur-base) var(--ease-out), color var(--dur-base) var(--ease-out), box-shadow var(--dur-base) var(--ease-out), transform var(--dur-base) var(--ease-out), filter var(--dur-base) var(--ease-out); }
+  @media (hover: hover) { .btn-motion:hover { transform: translateY(var(--lift-sm)); } }
+  .btn-motion:active { transform: translateY(0) scale(.98); transition-duration: var(--dur-fast); }
+  .btn-motion .lucide-arrow-right { transition: transform var(--dur-base) var(--ease-out); }
+  @media (hover: hover) { .btn-motion:hover .lucide-arrow-right { transform: translateX(var(--nudge)); } }
+  .btn-shadow { box-shadow: 0 1px 2px rgb(var(--c-primary-dark) / .16); }
+  @media (hover: hover) { .btn-shadow:hover { box-shadow: 0 2px 6px -1px rgb(var(--c-primary-dark) / .28); } }
+  .btn-shadow:active { box-shadow: 0 1px 2px rgb(var(--c-primary-dark) / .2); }
+
+  /* Any arrow inside a hovered link or button slides the same 4px (one rule, so new links stay consistent). Hover-capable pointers only. */
+  :is(a, button) .lucide-arrow-right { transition: transform var(--dur-base) var(--ease-out); }
+  @media (hover: hover) { :is(a, button):hover .lucide-arrow-right { transform: translateX(var(--nudge)); } }
+
+  /* Header: after the page is scrolled a little the bar gets slightly shorter, the logo follows, and the shadow appears (Header.tsx sets data-stuck).
+     The header's margin grows by exactly what the bar loses, so the page below never moves (no jump). Reverts at the top.
+     --header-cur is what the drawer measures from, so it always sits flush under the bar. */
+  .header-shell { --header-cur: var(--header-h); margin-bottom: 0; transition: box-shadow var(--dur-base) var(--ease-out), margin-bottom var(--dur-base) var(--ease-out); }
+  .header-shell[data-stuck] { --header-cur: calc(var(--header-h) - var(--header-shrink)); margin-bottom: var(--header-shrink); }
+  .header-bar { height: var(--header-cur); transition: height var(--dur-base) var(--ease-out); }
+  .header-logo { transform-origin: left center; transition: transform var(--dur-base) var(--ease-out); }
+  .header-shell[data-stuck] .header-logo { transform: scale(var(--logo-shrink)); }
+
+  /* Image zoom inside its own overflow-hidden frame: put .group on the card/frame, .img-zoom on the <img>. */
+  .img-zoom { transition: transform var(--card-img-dur) var(--card-ease); }
+  @media (hover: hover) { .group:hover .img-zoom { transform: scale(var(--zoom)); } }
+
+  /* Arrow that nudges when its .group parent is hovered or focused. */
+  .arrow-nudge { transition: transform var(--dur-base) var(--ease-out); }
+  @media (hover: hover) { .group:hover .arrow-nudge, .group:focus-visible .arrow-nudge { transform: translateX(var(--nudge)); } }
+
+  /* Card outline drawn as an overlay so a hover border never changes the card's size or layout. */
+  .card-outline::after { content: ''; position: absolute; inset: 0; z-index: 10; pointer-events: none; border-radius: inherit; border: 1px solid transparent; transition: border-color var(--dur-base) var(--ease-out); }
+  @media (hover: hover) { .card-outline:hover::after { border-color: rgb(var(--c-primary) / .65); } }
+  .card-outline:focus-visible::after { border-color: rgb(var(--c-primary) / .65); }
+
+  /* ---- Selective surface treatments (use on a section; adds depth behind its content, never changes its colour) ---- */
+  .surface { position: relative; isolation: isolate; }
+  .surface::before { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none; }
+  /* Every treatment is a low-alpha tonal wash of colours already in the palette (white, warm grey, the two brick shades). The section keeps its own
+     background colour and size: the layer sits behind the content (z-index -1), is not interactive, and never adds a shape, glow or pattern that reads as one. */
+
+  /* Cream: lighter at the top left, settling to a touch more warmth (the border grey) at the bottom right. */
+  .surface-cream::before { background: linear-gradient(165deg, rgb(255 255 255 / .42) 0%, rgb(255 255 255 / 0) 42%, rgb(var(--c-surface-muted) / .34) 100%); }
+
+  /* Deep brick: a wide, soft lift from the brand brick at the top right, easing into a slightly deeper base. No pattern, so text never competes with it. */
+  .surface-dark::before { background: linear-gradient(205deg, rgb(var(--c-primary) / .16) 0%, rgb(var(--c-primary) / 0) 58%), linear-gradient(180deg, rgb(0 0 0 / 0) 55%, rgb(20 7 5 / .16) 100%); }
+
+  /* Brick: a faint lighter tone at the top left, deepening toward the bottom right with the dark brick. */
+  .surface-red::before { background: linear-gradient(160deg, rgb(255 255 255 / .05) 0%, rgb(255 255 255 / 0) 40%, rgb(var(--c-primary-dark) / .26) 100%); }
+
+  /* White: a very fine dot texture, only in the top right corner, fading out well before the content area. */
+  .surface-dots::before {
+    background-image: radial-gradient(rgb(var(--c-primary-dark) / .07) 1px, transparent 1.2px);
+    background-size: 16px 16px;
+    -webkit-mask-image: radial-gradient(60% 70% at 100% 0%, #000 0%, transparent 100%);
+    mask-image: radial-gradient(60% 70% at 100% 0%, #000 0%, transparent 100%);
+  }
+
+  /* ---- Custom illustration interactions: artwork untouched, each icon moves in a way that suits what it draws ---- */
+  .svc-icon { overflow: visible; transition: transform var(--dur-base) var(--ease-out), color var(--dur-base) var(--ease-out); }
+  .svc-icon .i-accent, .svc-icon .i-part { transition: transform var(--dur-base) var(--ease-out), stroke var(--dur-base) var(--ease-out); transform-box: fill-box; transform-origin: center; }
+  @media (hover: hover) {
+    .svc-card:hover .svc-icon, .svc-card:focus-visible .svc-icon { transform: scale(var(--icon-zoom)); color: rgb(255 255 255); }
+    .svc-card:hover .svc-icon .i-accent, .svc-card:focus-visible .svc-icon .i-accent { stroke: rgb(var(--c-background)); }
+    .svc-card:hover .svc-icon[data-icon='emergency-plumbing'] .i-accent { transform: translateY(1.2px); }
+    .svc-card:hover .svc-icon[data-icon='drain-cleaning'] .i-accent { transform: translateX(1.5px); }
+    .svc-card:hover .svc-icon[data-icon='water-heater'] .i-accent { transform: translateY(-1.2px); }
+    .svc-card:hover .svc-icon[data-icon='sewer-repair'] .i-accent { transform: translateX(-.8px); }
+    .svc-card:hover .svc-icon[data-icon='emergency-electrician'] { transform: scale(var(--icon-zoom)) rotate(-4deg); }
+    .svc-card:hover .svc-icon[data-icon='emergency-electrician'] .i-accent { transform: scale(1.15); }
+    .svc-card:hover .svc-icon[data-icon='electrical-repair'] .i-accent { transform: translateY(-.7px); }
+    .svc-card:hover .svc-icon[data-icon='panel-upgrade'] .i-accent { transform: translateY(.7px); }
+    .svc-card:hover .svc-icon[data-icon='ev-charger'] { transform: scale(var(--icon-zoom)) rotate(-3deg); }
+    .svc-card:hover .svc-icon[data-icon='ev-charger'] .i-accent { transform: scale(1.12); }
+  }
+  /* ---- Electrical card artwork (ElectricalCardArt): slow, ambient motion; hover lifts the subject a touch. Off for reduced-motion. ---- */
+  .ea-subject { transition: transform var(--dur-base) var(--ease-out); }
+  .ea-screw { transform-box: fill-box; transform-origin: center; transition: transform var(--dur-image) var(--ease-out); }
+  @media (hover: hover) {
+    .svc-card:hover .ea-subject { translate: 0 -2px; }
+    .svc-card:hover .ea-screw { transform: rotate(90deg); }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .ea-orbit, .ea-pulse, .ea-rise, .ea-swirl, .ea-drop, .ea-heat { transform-box: fill-box; transform-origin: center; }
+    .ea-orbit { animation: ea-spin 90s linear infinite; }
+    .ea-pulse { animation: ea-pulse 3.4s ease-out infinite; }
+    .ea-flow { animation: ea-flow 1.8s linear infinite; }
+    .ea-seq { animation: ea-seq 2.6s ease-in-out infinite; animation-delay: var(--d, 0s); }
+    .ea-spark { animation: ea-seq 2.6s ease-in-out infinite; animation-delay: var(--d, 0s); }
+    .ea-rise { animation: ea-rise 2.4s ease-out infinite; animation-delay: var(--d, 0s); }
+    .ea-swirl { animation: ea-spin 24s linear infinite; }
+    .ea-drop { animation: ea-drop 2.4s ease-in infinite; animation-delay: var(--d, 0s); }
+    .ea-heat { animation: ea-heat 3s ease-out infinite; animation-delay: var(--d, 0s); }
+    @keyframes ea-drop { 0% { transform: translateY(0); opacity: 0; } 15% { opacity: 1; } 85% { opacity: 1; } 100% { transform: translateY(34px); opacity: 0; } }
+    @keyframes ea-heat { 0% { transform: translateY(6px); opacity: 0; } 40% { opacity: 1; } 100% { transform: translateY(-8px); opacity: 0; } }
+    @keyframes ea-spin { to { transform: rotate(360deg); } }
+    @keyframes ea-pulse { 0% { transform: scale(1); opacity: .45; } 70%, 100% { transform: scale(1.3); opacity: 0; } }
+    @keyframes ea-flow { to { stroke-dashoffset: var(--ea-d, -14px); } }
+    @keyframes ea-seq { 0%, 100% { opacity: .3; } 40%, 60% { opacity: 1; } }
+    @keyframes ea-rise { 0% { transform: translateY(5px); opacity: 0; } 40% { opacity: 1; } 100% { transform: translateY(-3px); opacity: 0; } }
+  }
+  /* "Why Danika" feature cards. The lift sits on the inner card (the <li> wrapper owns the scroll-reveal transform), so the two never fight.
+     Transform and shadow only: no layout shift. Hover is limited to hover-capable pointers; touch gets a short pressed state via :active. */
+  .trust-item { transition: transform var(--dur-base) var(--ease-out), box-shadow var(--dur-base) var(--ease-out), border-color var(--dur-base) var(--ease-out); -webkit-tap-highlight-color: transparent; }
+  /* Icon family: brand-red outline, one gold-filled element (see TrustIcon.tsx). Only the part that suits each drawing moves. */
+  .trust-icon { overflow: visible; stroke: rgb(var(--c-primary)); transform-origin: center; transition: transform var(--dur-base) var(--ease-out); }
+  .trust-icon .i-gold { fill: rgb(var(--c-gold)); }
+  .trust-icon .i-dot { fill: rgb(var(--c-primary)); stroke: none; }
+  .trust-icon .i-accent { transform-box: fill-box; transform-origin: center; transition: transform var(--dur-base) var(--ease-out); }
+  .trust-icon .i-check { stroke-dasharray: 1; }
+  @media (hover: hover) {
+    .trust-item:hover { transform: translateY(var(--lift)); box-shadow: theme('boxShadow.lift'); }
+  }
+  /* Touch feedback: a quick press-in that also plays the icon animation. */
+  .trust-item:active { transform: translateY(0) scale(.99); box-shadow: theme('boxShadow.card'); transition-duration: var(--dur-fast); }
+  @media (hover: hover) { .trust-item:hover .trust-icon, .trust-item:active .trust-icon { transform: scale(var(--icon-zoom)); } }
+  @media (hover: none) { .trust-item:active .trust-icon { transform: scale(var(--icon-zoom)); } }
+  /* House: the pin lifts a touch, as if lifted to mark the spot, and settles with a small overshoot. */
+  .trust-item:is(:hover, :active) .trust-icon[data-icon='local'] .i-accent { transform: translateY(-1.4px) scale(1.06); }
+  /* Seal: pops slightly, like a stamp landing on the estimate. */
+  .trust-item:is(:hover, :active) .trust-icon[data-icon='honest'] .i-accent { transform: scale(1.12); }
+  /* Spark: a quick charge, up and slightly out. */
+  .trust-item:is(:hover, :active) .trust-icon[data-icon='one-company'] .i-accent { transform: translate(.5px, -.7px) scale(1.08); }
+  /* Shield: stays put; the check is drawn in again, so it reads as "approved" rather than "flashing". */
+  .trust-item:is(:hover, :active) .trust-icon[data-icon='warranty'] .i-check { animation: trust-check-draw 420ms var(--ease-out) 60ms both; }
+  @keyframes trust-check-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+
+  /* Process steps ("From your first call to finished work"). The hover target is the <li> (it never moves), the lift sits on the
+     inner .process-body (node + text), so the pointer can never slip out from under a lifted step and flicker.
+     Transform and colour only: no layout shift. Hover is for hover-capable pointers; touch gets a short pressed state via :active. */
+  .process-step { -webkit-tap-highlight-color: transparent; }
+  .process-body { transition: transform var(--dur-base) var(--ease-out); will-change: transform; }
+  .process-node { transition: background-color var(--dur-base) var(--ease-out), color var(--dur-base) var(--ease-out), box-shadow var(--dur-base) var(--ease-out); }
+  .process-node .process-icon { transition: color var(--dur-base) var(--ease-out), transform var(--dur-base) var(--ease-out); }
+  @media (hover: hover) {
+    .process-step:hover .process-body { transform: translateY(var(--lift)); }
+    .process-step:hover .process-node { background-color: rgb(var(--c-primary)); color: #fff; box-shadow: theme('boxShadow.lift'); }
+  }
+  /* Process line: draws once, step 1 -> 5, when the list first enters view (timings are set from the measured node positions in Timeline.tsx).
+     Before it runs, the .js class hides the line and dims the nodes; the end state is exactly the normal design, so no JS / reduced motion = fully lit.
+     Animations use `backwards` fill (they only supply the starting state), so the hover and press effects below keep working afterwards. */
+  .process-node::after { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; }
+  .process-link::after { content: ''; position: absolute; inset: 0; background: rgb(var(--c-primary)); transform-origin: top; }
+  @media (prefers-reduced-motion: no-preference) {
+    .js .process-list:not(.is-lit) .process-rail { transform: scaleX(0); }
+    .js .process-list:not(.is-lit) .process-link::after { transform: scaleY(0); }
+    .js .process-list:not(.is-lit) .process-node { opacity: .4; }
+    .js .process-list:not(.is-lit) .process-step:last-child .process-node { background-color: #fff; color: rgb(var(--c-primary)); }
+    .process-list.is-lit .process-rail { animation: process-rail var(--rail-dur, 1500ms) linear var(--rail-delay, 200ms) backwards; }
+    .process-list.is-lit .process-link::after { animation: process-seg var(--seg-dur, 300ms) linear var(--seg-delay, 200ms) backwards; }
+    .process-list.is-lit .process-node { animation: process-light 480ms var(--ease-out) var(--lit-delay, 200ms) backwards; }
+    .process-list.is-lit .process-step:last-child .process-node { animation-name: process-light-last; }
+    .process-list.is-lit .process-node::after { animation: process-glow 900ms var(--ease-out) var(--lit-delay, 200ms) backwards; }
+  }
+  @keyframes process-rail { from { transform: scaleX(0); } }
+  @keyframes process-seg { from { transform: scaleY(0); } }
+  @keyframes process-light { from { opacity: .4; } }
+  @keyframes process-light-last { from { opacity: .4; background-color: #fff; color: rgb(var(--c-primary)); } }
+  @keyframes process-glow { from { box-shadow: 0 0 0 0 rgb(var(--c-primary) / .28); } to { box-shadow: 0 0 0 12px rgb(var(--c-primary) / 0); } }
+  /* Touch: a quick press-in (smaller lift, same red fill) that releases when the finger lifts. */
+  @media (hover: none) {
+    .process-step:active .process-body { transform: translateY(var(--lift)); transition-duration: var(--dur-fast); }
+    .process-step:active .process-node { background-color: rgb(var(--c-primary)); color: #fff; transition-duration: var(--dur-fast); }
+  }
+}
+
+/* Scroll reveal: fade in with a short upward move. Only hidden when JS has flagged the document, so content never disappears without JS.
+   Opacity + transform only (no layout shift). <Reveal> adds .is-visible once, then stops observing. */
+.reveal { transition: opacity var(--dur-scroll) var(--ease-out), transform var(--dur-scroll) var(--ease-out); }
+.js .reveal:not(.is-visible) { opacity: 0; transform: translateY(var(--scroll-y)); will-change: opacity, transform; }
+
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .js .reveal:not(.is-visible) { opacity: 1; transform: none; }
+  .reveal { transition-delay: 0s !important; }
+  /* Reduced motion = no movement at all: hover lifts, press scales, image zooms and arrow nudges stay still (colour changes remain). */
+  .motion-lift:hover, .motion-lift:active, .card-hover:hover, .card-interactive:hover, .svc-card:hover, .svc-card:active, .rv-slide:hover .rv-figure, .btn-motion:hover, .btn-motion:active,
+  .group:hover .img-zoom, .group:hover .arrow-nudge, .btn-motion:hover .lucide-arrow-right,
+  .svc-card:hover .svc-icon, .svc-card:hover .svc-icon .i-accent,
+  .trust-item:hover, .trust-item:active, .trust-item:hover .trust-icon, .trust-item:active .trust-icon, .trust-item .trust-icon .i-accent,
+  .process-step:hover .process-body, .process-step:active .process-body { transform: none !important; }
+  .trust-item .trust-icon .i-check { animation: none !important; stroke-dashoffset: 0 !important; }
+  .rise { animation: none; opacity: 1; transform: none; }
+}
+
+/* ===== Testimonials carousel (src/components/Testimonials.tsx) =====
+   Steps one whole card at a time, moving the row left to right. Cards per view (--p) and the gap (--g) are the only responsive inputs: card width is
+   (viewport - gaps) / p, so every card is complete at every width and nothing can overflow. The track is moved by --i * (card + gap),
+   with --i set by the component (it counts DOWN in autoplay, so the row travels to the right). The viewport clips 0.5rem beyond the cards (less than the smallest gap), which leaves room for the card
+   shadow at the sides while the neighbouring card is still never visible. No edge fades. */
+.rv { --p: 1; --g: 1rem; --rv-ease: cubic-bezier(.45, .05, .2, 1); }
+@media (min-width: 640px) { .rv { --p: 2; --g: 1.25rem; } }
+@media (min-width: 1024px) { .rv { --p: 3; --g: 1.5rem; } }
+.rv-viewport { overflow: hidden; margin-inline: -0.5rem; padding-inline: 0.5rem; margin-block: -1.5rem; padding-block: 1.5rem; }  /* block padding/margin cancel out: room for the hover lift and shadow, same section height */
+.rv-track {
+  display: flex; gap: var(--g); width: 100%; will-change: transform;
+  transform: translate3d(calc(var(--i) * -1 * (((100% - (var(--p) - 1) * var(--g)) / var(--p)) + var(--g))), 0, 0);
+  transition: transform var(--rv-move, 560ms) var(--rv-ease);
+}
+.rv-track[data-snap] { transition: none; }
+.rv-slide { flex: 0 0 calc((100% - (var(--p) - 1) * var(--g)) / var(--p)); min-width: 0; display: flex; }
+.rv-figure {
+  display: flex; width: 100%; flex-direction: column; margin: 0; padding: 1.25rem 1.25rem 1.125rem;
+  background: rgb(var(--c-background)); border: 1px solid rgb(var(--c-border)); border-radius: var(--ui-radius);
+  box-shadow: 0 1px 2px rgb(var(--c-primary-dark) / .06), 0 6px 14px -10px rgb(var(--c-primary-dark) / .18);
+  transition: transform var(--card-dur) var(--card-ease), box-shadow var(--card-dur) var(--card-ease), border-color var(--card-dur) var(--card-ease);
+}
+@media (min-width: 640px) { .rv-figure { padding: 1.375rem 1.5rem 1.25rem; } }
+/* Hover (mouse only): rise slightly with a soft shadow. Transform and shadow only, so size and layout never change. */
+@media (hover: hover) and (pointer: fine) {
+  .rv-slide:hover .rv-figure { transform: translate3d(0, var(--lift), 0); }
+}
+
+/* Position dots: the only controls. Small and quiet; the 24px button is the touch target, the dot inside is 7px. */
+.rv-dots { display: flex; flex-wrap: wrap; justify-content: center; gap: 0; margin-top: 1rem; }
+.rv-dot { display: grid; place-items: center; height: 1.5rem; width: 1.5rem; border-radius: 9999px; }
+.rv-dot span { display: block; height: .4375rem; width: .4375rem; border-radius: 9999px; background: rgb(var(--c-primary) / .25); transition: background-color var(--dur-base) var(--ease-out), transform var(--dur-base) var(--ease-out); }
+.rv-dot:hover span { background: rgb(var(--c-primary) / .55); }
+.rv-dot[aria-current] span { background: rgb(var(--c-primary)); transform: scale(1.25); }
+
+/* Dots row. */
+.rv-controls { display: flex; align-items: center; justify-content: center; gap: .5rem; margin-top: 1rem; }
+.rv-controls .rv-dots { margin-top: 0; }
+
+/* One orchestrated moment: hero entrance */
+@keyframes rise { from { opacity: 0; transform: translateY(var(--reveal-y)); } to { opacity: 1; transform: none; } }
+.rise { animation: rise var(--dur-reveal) var(--ease-out) both; }
+
+/* Floating call bar / help widget step aside while the contact section is on screen, so they never cover form controls. */
+.float-cta { transition: opacity .2s ease, visibility .2s; }
+html[data-contact-visible] .float-cta { opacity: 0; visibility: hidden; pointer-events: none; }
+
+/* Mobile bottom action bar (src/components/MobileActionBar.tsx). --action-bar-h = 52px buttons + 16px padding, safe area added on top.
+   Below lg the page reserves that space so the footer, its links and the last content are never hidden behind the bar,
+   and keyboard / anchor scrolling stops short of it. From lg the bar is not rendered visibly, so nothing is reserved. */
+:root { --action-bar-h: 4.25rem; }
+@media (max-width: 1023.98px) {
+  html { scroll-padding-bottom: calc(var(--action-bar-h) + env(safe-area-inset-bottom, 0px) + 0.5rem); }
+  body { padding-bottom: calc(var(--action-bar-h) + env(safe-area-inset-bottom, 0px)); }
+}
+
+/* ---- Trust Pulse (src/components/TrustBar.tsx + TrustPulse.tsx) ----
+   One sequence, played once when the strip first enters the viewport (TrustPulse adds .is-live):
+   statistics fade-and-slide in one after another (and count up) -> the brick-red line draws left to right with the spark on its tip -> credentials stagger in.
+   Transform + opacity only. The spark and line share one duration and easing, so the spark always sits exactly on the drawn edge.
+   Content is only hidden when JS is running AND motion is allowed; otherwise everything is simply shown, and the spark never appears. */
+.tp-spark { opacity: 0; transform: translate(50%, -50%); }
+@keyframes tp-rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes tp-draw { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes tp-travel { from { transform: translateX(-100%); } to { transform: translateX(0); } }
+@keyframes tp-spark-life { 0% { opacity: 0; } 10% { opacity: 1; } 84% { opacity: 1; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: no-preference) {
+  .js .tp:not(.is-live) :is(.tp-stat, .tp-cred) { opacity: 0; }
+  .js .tp:not(.is-live) .tp-rule { transform: scaleX(0); }
+  .tp.is-live .tp-stat { animation: tp-rise 520ms var(--ease-out) both; animation-delay: calc(140ms + var(--i) * 170ms); }
+  .tp.is-live .tp-rule { animation: tp-draw 800ms cubic-bezier(.65, 0, .35, 1) 450ms both; }
+  .tp.is-live .tp-spark-run { animation: tp-travel 800ms cubic-bezier(.65, 0, .35, 1) 450ms both; }
+  .tp.is-live .tp-spark { animation: tp-spark-life 800ms linear 450ms both; }
+  .tp.is-live .tp-cred { animation: tp-rise 420ms var(--ease-out) both; animation-delay: calc(800ms + var(--i) * 80ms); }
+}
+
+/* ---- Trust Pulse: visual finish (styling only; markup, sizes, copy, numbers and the animation sequence are unchanged) ----
+   Surface: plain deep brick (#702820, from bg-primary-dark; no video, no overlay). Tonal depth comes from four quiet layers: a faint warm light
+   at the top centre, a barely-there lift across the upper half, a slightly deeper base, and soft darker side edges.
+   Edge detail: a fine pale hairline along the top and a faint copper hairline along the bottom, so the strip reads as finished without adding height. */
+.tp > .container-x { position: relative; z-index: 1; }
+.tp::after {
+  content: ''; position: absolute; inset: 0; z-index: 0; pointer-events: none;
+  background:
+    linear-gradient(90deg, transparent 0, rgb(255 205 170 / .34) 50%, transparent 100%) bottom / 100% 1px no-repeat,
+    linear-gradient(90deg, transparent 0, rgb(255 235 220 / .16) 50%, transparent 100%) top / 100% 1px no-repeat,
+    radial-gradient(55% 150% at 50% 0%, rgb(255 190 150 / .11), rgb(255 190 150 / 0) 72%),
+    linear-gradient(180deg, rgb(255 255 255 / .035) 0%, rgb(255 255 255 / 0) 55%),
+    linear-gradient(90deg, rgb(20 7 5 / .20) 0%, rgb(20 7 5 / 0) 24%, rgb(20 7 5 / 0) 76%, rgb(20 7 5 / .20) 100%),
+    linear-gradient(180deg, rgb(20 7 5 / 0) 40%, rgb(20 7 5 / .20) 100%);
+}
+
+/* Numbers: same size, tighter optical spacing, lining tabular figures, a whisper of depth. Labels: calmer weight and tracking. */
+.tp .tp-stat > p:first-child {
+  color: #fffaf6; letter-spacing: -.015em; font-variant-numeric: lining-nums tabular-nums; font-feature-settings: 'lnum' 1, 'tnum' 1;
+  text-shadow: 0 1px 0 rgb(20 7 5 / .30), 0 2px 8px rgb(20 7 5 / .26);
+}
+.tp .tp-stat > p:first-child svg { filter: drop-shadow(0 1px 3px rgb(20 7 5 / .35)); transform: translateY(-.04em); }
+.tp .tp-stat > p:last-child { color: rgb(255 244 236 / .94); letter-spacing: .012em; }
+.tp .tp-cred { color: #fffaf6; letter-spacing: .008em; }
+.tp .tp-cred > svg { color: rgb(255 222 198 / .96); }
+
+/* Dividers: the original 1px borders keep their space (so nothing moves) but turn invisible; a fading hairline is drawn in their place. */
+.tp .tp-stat, .tp .tp-cred { position: relative; }
+.tp .tp-stat, .tp .tp-cred { border-left-color: transparent; }
+.tp .tp-stat:not(:first-child)::before {
+  content: ''; position: absolute; left: -1px; top: 14%; bottom: 14%; width: 1px; pointer-events: none;
+  background: linear-gradient(180deg, transparent, rgb(255 230 212 / .42) 30%, rgb(255 230 212 / .42) 70%, transparent);
+}
+@media (min-width: 640px) {
+  .tp .tp-cred:not(:first-child)::before {
+    content: ''; position: absolute; left: -1px; top: 50%; height: 14px; width: 1px; transform: translateY(-50%); pointer-events: none;
+    background: linear-gradient(180deg, transparent, rgb(255 230 212 / .46) 35%, rgb(255 230 212 / .46) 65%, transparent);
+  }
+}
+
+/* The line: a hairline that fades out at both ends, with a restrained warm glow. The spark gets a short soft tail so it reads as one smooth stroke of light. */
+.tp .tp-rule {
+  background: linear-gradient(90deg, rgb(255 225 205 / 0) 0%, rgb(255 225 205 / .55) 14%, rgb(255 250 246 / .88) 50%, rgb(255 225 205 / .55) 86%, rgb(255 225 205 / 0) 100%);
+  box-shadow: 0 0 5px rgb(255 175 135 / .28);
+}
+.tp .tp-spark svg { filter: drop-shadow(0 0 2.5px rgb(255 210 175 / .85)) drop-shadow(0 0 7px rgb(255 160 120 / .35)); }
+.tp .tp-spark::before {
+  content: ''; position: absolute; right: 5px; top: 50%; width: 34px; height: 1px; transform: translateY(-50%); pointer-events: none;
+  background: linear-gradient(90deg, rgb(255 225 205 / 0), rgb(255 240 228 / .75)); box-shadow: 0 0 5px rgb(255 175 135 / .3);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .tp.is-live .tp-rule { animation-timing-function: cubic-bezier(.45, 0, .2, 1); }
+  .tp.is-live .tp-spark-run { animation-timing-function: cubic-bezier(.45, 0, .2, 1); }
+}
+
+/* ---- Service cards: visual finish (styling only; markup, content, sizes, grid and links are unchanged; scoped to `.svc-card`) ----
+   One easing curve and one duration family (var(--card-dur) surfaces, var(--card-img-dur) picture) so lift, shadow, border, overlay, picture and arrow always move together.
+   Layered soft shadows give depth on the dark band; the lift is the existing 2px token. Hover effects only apply to hover-capable pointers. */
+.svc-card {
+  --svc-ease: var(--ease-out);
+  background-image: linear-gradient(180deg, #fff 0%, #fff 55%, rgb(var(--c-background) / .6) 100%);
+  box-shadow:
+    0 0 0 1px rgb(20 7 5 / .30),
+    0 1px 1px rgb(20 7 5 / .18),
+    0 3px 8px -2px rgb(20 7 5 / .24),
+    0 14px 26px -16px rgb(20 7 5 / .38);
+  transition: transform var(--card-dur) var(--svc-ease), box-shadow var(--card-dur) var(--svc-ease), border-color var(--card-dur) var(--svc-ease);
+}
+/* Edge: a fine inner light edge at rest (so the white card reads as a crafted object, not a flat box), warming to brand brick on hover. Drawn as an overlay, so size never changes. */
+.svc-card.card-outline::after { border-color: rgb(255 255 255 / .55); mix-blend-mode: normal; transition: border-color var(--card-dur) var(--svc-ease); opacity: .55; }
+.svc-card.card-outline:has(a:focus-visible)::after { border-color: rgb(var(--c-primary) / .5); opacity: 1; }
+
+/* Picture: a soft tonal base (gentle darkening toward the text, a thin brand-tinted seam where picture meets card) and a warm light that fades in on hover. */
+.svc-card > div:first-child { box-shadow: inset 0 -1px 0 rgb(var(--c-primary-dark) / .14); }
+.svc-card > div:first-child::before, .svc-card > div:first-child::after { content: ''; position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+.svc-card > div:first-child::before {
+  background: linear-gradient(180deg, rgb(34 12 9 / .10) 0%, rgb(34 12 9 / 0) 28%, rgb(34 12 9 / 0) 58%, rgb(34 12 9 / .24) 100%);
+  transition: opacity var(--card-dur) var(--svc-ease);
+}
+.svc-card > div:first-child::after {
+  background: radial-gradient(90% 80% at 50% 100%, rgb(255 196 150 / .14), rgb(255 196 150 / 0) 70%);
+  opacity: 0; transition: opacity var(--card-dur) var(--svc-ease);
+}
+
+/* Picture zoom: small and slow, clipped by the picture frame. */
+.svc-card .img-zoom { transition: transform var(--card-img-dur) var(--svc-ease); }
+
+/* Service-card artwork: bespoke Danika icon on a quiet brand ground (soft warm glow behind the icon, deep brick at the edges, one inner hairline).
+   The icon is nudged to its optical centre with --nx/--ny and eases up a touch on hover, like the photo cards' zoom. */
+.svc-art {
+  background:
+    radial-gradient(62% 68% at 50% 46%, rgb(var(--c-primary) / .92) 0%, rgb(var(--c-primary) / .55) 48%, rgb(var(--c-primary) / 0) 100%),
+    rgb(var(--c-primary-dark));
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / .08);
+}
+.svc-art-icon { translate: var(--nx, 0) var(--ny, 0); transition: scale var(--card-img-dur) var(--svc-ease); }
+@media (hover: hover) { .svc-card:hover .svc-art-icon { scale: var(--zoom); } }
+@media (prefers-reduced-motion: reduce) { .svc-art-icon { transition: none; } .svc-card:hover .svc-art-icon { scale: 1; } }
+
+/* Text: colour-only change on the title; link underline and arrow share the same curve. */
+.svc-card h3 { transition: color var(--card-dur) var(--svc-ease); }
+.svc-card .arrow-nudge { transition: transform var(--card-dur) var(--svc-ease); }
+.svc-card a > span { transition: border-color var(--card-dur) var(--svc-ease), color var(--card-dur) var(--svc-ease); }
+
+@media (hover: hover) {
+  .svc-card:hover {
+    transform: translateY(var(--lift));
+    box-shadow:
+      0 0 0 1px rgb(20 7 5 / .34),
+      0 2px 3px rgb(20 7 5 / .16),
+      0 8px 16px -4px rgb(20 7 5 / .26),
+      0 22px 38px -18px rgb(20 7 5 / .46);
+  }
+  .svc-card.card-outline:hover::after { border-color: var(--card-border-hover); opacity: 1; }
+  .svc-card:hover > div:first-child::after { opacity: 1; }
+  .svc-card:hover .img-zoom { transform: scale(var(--zoom)); }
+  .svc-card:hover h3 { color: rgb(var(--c-primary)); }
+  .svc-card:hover .arrow-nudge { transform: translateX(var(--nudge)); }
+}
+.svc-card:active { transform: translateY(0) scale(var(--card-press)); transition-duration: var(--dur-fast); }
+.svc-card:has(a:focus-visible) .arrow-nudge { transform: translateX(var(--nudge)); }
+
+/* ---- Why Danika: visual finish (styling only; markup, copy, icons, sizes and grid are unchanged; scoped to `#why-danika`) ----
+   Cards get a faint top-lit surface, a layered soft shadow and an inner highlight; icon tiles get a gentle tonal gradient with a hairline ring.
+   One easing curve and one duration (var(--card-dur)) for rest / hover / press. The lift is the existing 2px token; gold stays only where the icons already carry it. */
+#why-danika { --why-ease: var(--ease-out); }
+
+#why-danika .trust-item {
+  transition: transform var(--card-dur) var(--why-ease), box-shadow var(--card-dur) var(--why-ease), border-color var(--card-dur) var(--why-ease), background-color var(--card-dur) var(--why-ease);
+}
+/* Light cards */
+#why-danika .trust-item:not(.on-red) {
+  background-image: linear-gradient(180deg, #fff 0%, #fff 50%, rgb(var(--c-background) / .55) 100%);
+  border-color: rgb(var(--c-border) / .9);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / .95),
+    0 1px 2px rgb(var(--c-primary-dark) / .06),
+    0 8px 16px -12px rgb(var(--c-primary-dark) / .20);
+}
+/* Brick card (warranty): the same surface, tonally lit from the top left, with a fine inner highlight */
+#why-danika .trust-item.on-red {
+  background-image: linear-gradient(155deg, rgb(255 255 255 / .09) 0%, rgb(255 255 255 / 0) 46%, rgb(20 7 5 / .10) 100%);
+  border-color: rgb(var(--c-primary-dark) / .55);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / .18),
+    inset 0 0 0 1px rgb(255 255 255 / .04),
+    0 1px 2px rgb(var(--c-primary-dark) / .18),
+    0 10px 18px -12px rgb(var(--c-primary-dark) / .50);
+}
+
+/* Icon tiles */
+#why-danika .trust-item > span:first-child {
+  transition: transform var(--card-dur) var(--why-ease), box-shadow var(--card-dur) var(--why-ease), background-color var(--card-dur) var(--why-ease), background-image var(--card-dur) var(--why-ease);
+}
+#why-danika .trust-item:not(.on-red) > span:first-child {
+  background-image: linear-gradient(145deg, rgb(var(--c-primary) / .12), rgb(var(--c-primary) / .05));
+  box-shadow: inset 0 0 0 1px rgb(var(--c-primary) / .12), inset 0 1px 0 rgb(255 255 255 / .75), 0 1px 2px rgb(var(--c-primary-dark) / .08);
+}
+#why-danika .trust-item.on-red > span:first-child {
+  background-image: linear-gradient(180deg, #fff 0%, rgb(var(--c-background)) 100%);
+  box-shadow: inset 0 1px 0 #fff, inset 0 0 0 1px rgb(var(--c-primary-dark) / .10), 0 2px 6px -2px rgb(20 7 5 / .35);
+}
+
+@media (hover: hover) {
+  #why-danika .trust-item:not(.on-red):hover {
+    border-color: rgb(var(--c-primary) / .30);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / .95),
+      0 1px 2px rgb(var(--c-primary-dark) / .08),
+      0 14px 24px -14px rgb(var(--c-primary-dark) / .30);
+  }
+  #why-danika .trust-item.on-red:hover {
+    border-color: rgb(var(--c-primary-dark) / .75);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / .22),
+      inset 0 0 0 1px rgb(255 255 255 / .05),
+      0 2px 4px rgb(var(--c-primary-dark) / .20),
+      0 16px 26px -14px rgb(var(--c-primary-dark) / .60);
+  }
+  #why-danika .trust-item:hover > span:first-child { transform: translateY(-1px); }
+  #why-danika .trust-item:not(.on-red):hover > span:first-child {
+    background-image: linear-gradient(145deg, rgb(var(--c-primary) / .16), rgb(var(--c-primary) / .07));
+    box-shadow: inset 0 0 0 1px rgb(var(--c-primary) / .20), inset 0 1px 0 rgb(255 255 255 / .8), 0 3px 6px -3px rgb(var(--c-primary-dark) / .22);
+  }
+  #why-danika .trust-item.on-red:hover > span:first-child { box-shadow: inset 0 1px 0 #fff, inset 0 0 0 1px rgb(var(--c-primary-dark) / .10), 0 4px 10px -3px rgb(20 7 5 / .40); }
+}
+#why-danika .trust-item:active { transition-duration: 150ms; }
+
+/* Photos: layered soft shadow, a hairline edge drawn as an overlay, a calmer base gradient; the existing 1.03 zoom keeps its place but eases slower. */
+#why-danika figure {
+  box-shadow: 0 1px 2px rgb(var(--c-primary-dark) / .10), 0 10px 20px -14px rgb(var(--c-primary-dark) / .38);
+  transition: box-shadow var(--card-dur) var(--why-ease);
+}
+#why-danika figure::after { content: ''; position: absolute; inset: 0; z-index: 2; pointer-events: none; border-radius: inherit; box-shadow: inset 0 0 0 1px rgb(var(--c-primary-dark) / .10), inset 0 1px 0 rgb(255 255 255 / .12); }
+#why-danika figure .img-zoom { transition: transform var(--card-img-dur) var(--why-ease); }
+#why-danika figure > div[aria-hidden] { background-image: linear-gradient(0deg, rgb(34 12 9 / .62) 0%, rgb(34 12 9 / .22) 55%, rgb(34 12 9 / 0) 100%); }
+#why-danika figcaption { z-index: 3; box-shadow: inset 0 1px 0 #fff, 0 1px 2px rgb(20 7 5 / .18), 0 4px 10px -4px rgb(20 7 5 / .28); letter-spacing: .005em; }
+@media (hover: hover) {
+  #why-danika figure:hover { box-shadow: 0 2px 4px rgb(var(--c-primary-dark) / .12), 0 16px 28px -14px rgb(var(--c-primary-dark) / .46); }
+}
+@media (prefers-reduced-motion: reduce) {
+  #why-danika .trust-item:hover > span:first-child { transform: none !important; }
+}
+
+/* ---- Project cards and photo frames: visual finish (styling only; markup, images, copy, aspect ratios, sizes and links unchanged) ----
+   Covers: homepage projects slider (#projects), the project cards on /projects (article[aria-labelledby$="-title"]) and the "More of the work" photos.
+   Same language as the service and Why Danika cards: layered soft shadow, hairline edge drawn as an overlay, a light tonal base on the picture,
+   a 1.03 zoom over var(--card-img-dur), one easing curve. Every picture sits inside its own overflow-hidden frame, so nothing can spill out of a card. */
+#projects, article[aria-labelledby$="-title"], section[aria-label="Additional service photos"] { --pj-ease: var(--ease-out); }
+
+/* Card surfaces */
+#projects article.group, article[aria-labelledby$="-title"], section[aria-label="Additional service photos"] figure {
+  background-image: linear-gradient(180deg, #fff 0%, #fff 58%, rgb(var(--c-background) / .55) 100%);
+  border-color: rgb(var(--c-border) / .9);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .9), 0 1px 2px rgb(var(--c-primary-dark) / .06), 0 7px 14px -10px rgb(var(--c-primary-dark) / .22);
+  transition: transform var(--card-dur) var(--pj-ease), box-shadow var(--card-dur) var(--pj-ease), border-color var(--card-dur) var(--pj-ease);
+}
+article[aria-labelledby$="-title"]:target { box-shadow: inset 0 1px 0 rgb(255 255 255 / .9), 0 1px 2px rgb(var(--c-primary-dark) / .08), 0 16px 28px -14px rgb(var(--c-primary-dark) / .34); }
+
+/* Picture frames: seam under the picture, soft tonal base, warm light on hover */
+#projects article.group a > div:first-child,
+article[aria-labelledby$="-title"] div:has(> .img-zoom),
+section[aria-label="Additional service photos"] figure > div { box-shadow: inset 0 -1px 0 rgb(var(--c-primary-dark) / .12); }
+#projects article.group a > div:first-child::before, #projects article.group a > div:first-child::after,
+article[aria-labelledby$="-title"] div:has(> .img-zoom)::before, article[aria-labelledby$="-title"] div:has(> .img-zoom)::after,
+section[aria-label="Additional service photos"] figure > div::before, section[aria-label="Additional service photos"] figure > div::after { content: ''; position: absolute; inset: 0; z-index: 1; pointer-events: none; }
+#projects article.group a > div:first-child::before,
+article[aria-labelledby$="-title"] div:has(> .img-zoom)::before,
+section[aria-label="Additional service photos"] figure > div::before { background: linear-gradient(180deg, rgb(34 12 9 / .10) 0%, rgb(34 12 9 / 0) 26%, rgb(34 12 9 / 0) 62%, rgb(34 12 9 / .16) 100%); }
+#projects article.group a > div:first-child::after,
+article[aria-labelledby$="-title"] div:has(> .img-zoom)::after,
+section[aria-label="Additional service photos"] figure > div::after { background: radial-gradient(90% 80% at 50% 100%, rgb(255 196 150 / .12), rgb(255 196 150 / 0) 70%); opacity: 0; transition: opacity var(--card-dur) var(--pj-ease); }
+
+/* Pictures: slow, small zoom */
+#projects .img-zoom, article[aria-labelledby$="-title"] .img-zoom, section[aria-label="Additional service photos"] figure img { transition: transform var(--card-img-dur) var(--pj-ease); }
+
+/* Labels (Before / After): same text, finer finish */
+article[aria-labelledby$="-title"] .img-zoom + span {
+  z-index: 2; letter-spacing: .07em; background-color: rgb(var(--c-primary-dark) / .78); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .16), inset 0 0 0 1px rgb(255 255 255 / .10), 0 2px 8px -2px rgb(20 7 5 / .40);
+}
+article[aria-labelledby$="-title"] .rounded-full.bg-cream { box-shadow: inset 0 0 0 1px rgb(var(--c-primary) / .12), inset 0 1px 0 rgb(255 255 255 / .7); }
+
+/* Text */
+#projects article.group h3 { transition: color var(--card-dur) var(--pj-ease), text-decoration-color var(--card-dur) var(--pj-ease); text-decoration-thickness: 1.5px; text-underline-offset: 5px; }
+
+@media (hover: hover) {
+  #projects article.group:hover h3 { color: rgb(var(--c-primary)); }
+  #projects article.group:hover, article[aria-labelledby$="-title"]:hover, section[aria-label="Additional service photos"] figure:hover {
+    transform: translateY(var(--lift)); border-color: var(--card-border-hover); box-shadow: var(--card-shadow-hover);
+  }
+  #projects article.group:hover a > div:first-child::after,
+  article[aria-labelledby$="-title"]:hover div:has(> .img-zoom)::after,
+  section[aria-label="Additional service photos"] figure:hover > div::after { opacity: 1; }
+  #projects article.group:hover .img-zoom, article[aria-labelledby$="-title"]:hover .img-zoom, section[aria-label="Additional service photos"] figure:hover img { transform: scale(var(--zoom)); }
+}
+#projects article.group:active { transform: translateY(0) scale(var(--card-press)); transition-duration: var(--dur-fast); }
+@media (prefers-reduced-motion: reduce) {
+  #projects article.group:hover, #projects article.group:active, article[aria-labelledby$="-title"]:hover, section[aria-label="Additional service photos"] figure:hover { transform: none !important; }
+  #projects .img-zoom, article[aria-labelledby$="-title"] .img-zoom, section[aria-label="Additional service photos"] figure img { transform: none !important; }
+}
+
+/* ---- Reviews: visual finish (styling only; review text, names, ratings, count, order, sizes and carousel logic unchanged) ----
+   Covers the homepage carousel (.rv-*) and the cards and filters on /reviews. Soft layered surfaces, a clear text hierarchy
+   (title > quote > name > source/date), slightly finer stars (same size and count), and one easing curve for every state change. */
+.rv { --rv-ease: cubic-bezier(.4, 0, .2, 1); --rv-ui: var(--ease-out); }
+
+/* Surface */
+.rv-figure, ul[aria-label^="Customer reviews:"] figure {
+  background-image: linear-gradient(180deg, rgb(255 255 255 / .85) 0%, rgb(255 255 255 / 0) 60%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .9), 0 1px 2px rgb(var(--c-primary-dark) / .06), 0 8px 18px -12px rgb(var(--c-primary-dark) / .20);
+  transition: transform var(--card-dur) var(--rv-ui), box-shadow var(--card-dur) var(--rv-ui), border-color var(--card-dur) var(--rv-ui);
+}
+ul[aria-label^="Customer reviews:"] figure {
+  background-image: linear-gradient(180deg, #fff 0%, #fff 60%, rgb(var(--c-background) / .55) 100%);
+  border-color: rgb(var(--c-border) / .9);
+}
+@media (hover: hover) and (pointer: fine) {
+  .rv-slide:hover .rv-figure, ul[aria-label^="Customer reviews:"] figure:hover {
+    border-color: var(--card-border-hover);
+    box-shadow: var(--card-shadow-hover);
+  }
+  ul[aria-label^="Customer reviews:"] figure:hover { transform: translateY(var(--lift)); }
+}
+.rv-slide:active .rv-figure { transform: scale(var(--card-press)); transition-duration: var(--dur-fast); }
+
+/* Hierarchy and readability */
+.rv-figure strong { letter-spacing: -.005em; }
+.rv-figure blockquote, ul[aria-label^="Customer reviews:"] blockquote { text-wrap: pretty; letter-spacing: .002em; }
+.rv-figure time, ul[aria-label^="Customer reviews:"] time { font-variant-numeric: tabular-nums; letter-spacing: .01em; opacity: .9; }
+.rv-figure figcaption, ul[aria-label^="Customer reviews:"] figcaption { border-top-color: transparent; border-image: linear-gradient(90deg, rgb(var(--c-border)) 0%, rgb(var(--c-border) / .35) 100%) 1; }
+.rv-figure cite, ul[aria-label^="Customer reviews:"] cite { letter-spacing: .005em; }
+ul[aria-label^="Customer reviews:"] figure p.rounded-full { box-shadow: inset 0 0 0 1px rgb(var(--c-primary) / .12), inset 0 1px 0 rgb(255 255 255 / .7); }
+
+/* Stars: same size and count; a finer outline and a whisper of depth */
+.rv-figure [role="img"] svg, ul[aria-label^="Customer reviews:"] [role="img"] svg { stroke-width: 1.5; }
+.rv-figure [role="img"], ul[aria-label^="Customer reviews:"] [role="img"] { gap: .1875rem; }
+
+/* Position dots: the 24px touch target is unchanged; the 7px dot eases between states, the current one gets a soft ring, press gives a small dip. */
+.rv-dot { transition: transform 150ms var(--rv-ui); -webkit-tap-highlight-color: transparent; }
+.rv-dot span { transition: background-color 320ms var(--rv-ui), transform 320ms var(--rv-ui), box-shadow 320ms var(--rv-ui); }
+.rv-dot[aria-current] span { box-shadow: 0 0 0 3px rgb(var(--c-primary) / .14); }
+@media (hover: hover) { .rv-dot:hover span { transform: scale(1.2); } .rv-dot[aria-current]:hover span { transform: scale(1.25); } }
+.rv-dot:active { transform: scale(.88); }
+.rv-dot:focus-visible { outline: 2px solid rgb(var(--c-primary)); outline-offset: 0; }
+
+/* Filter buttons on /reviews: fine edge, softer press, calmer count chip */
+[aria-label="Filter reviews by service"] button { transition: background-color 280ms var(--rv-ui), border-color 280ms var(--rv-ui), color 280ms var(--rv-ui), box-shadow 280ms var(--rv-ui), transform 280ms var(--rv-ui); }
+[aria-label="Filter reviews by service"] button[aria-pressed="true"] { box-shadow: inset 0 1px 0 rgb(255 255 255 / .18), 0 1px 2px rgb(var(--c-primary-dark) / .20), 0 6px 12px -8px rgb(var(--c-primary-dark) / .45); }
+[aria-label="Filter reviews by service"] button[aria-pressed="false"] { box-shadow: inset 0 1px 0 rgb(255 255 255 / .9), 0 1px 2px rgb(var(--c-primary-dark) / .05); }
+@media (hover: hover) { [aria-label="Filter reviews by service"] button[aria-pressed="false"]:hover { box-shadow: inset 0 1px 0 rgb(255 255 255 / .9), 0 4px 10px -6px rgb(var(--c-primary-dark) / .25); } }
+[aria-label="Filter reviews by service"] button span { transition: background-color 280ms var(--rv-ui), color 280ms var(--rv-ui); }
+
+/* Blog: search field and category filters. Same fine edge, layered shadow and 280ms easing as the /reviews filters;
+   sizes, spacing and typography are set in the markup and are not touched here. */
+.blog-search {
+  border-color: rgb(var(--c-border)); background-color: #fff; color: rgb(var(--c-text));
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .9), 0 1px 2px rgb(var(--c-primary-dark) / .06);
+  transition: border-color 280ms var(--ease-out), box-shadow 280ms var(--ease-out);
+}
+.blog-search::placeholder { color: rgb(var(--c-text-secondary) / .85); }
+@media (hover: hover) { .blog-search:hover:not(:focus) { border-color: rgb(var(--c-primary-dark) / .32); } }
+.blog-search:focus { border-color: rgb(var(--c-primary)); box-shadow: 0 0 0 3px rgb(var(--c-primary) / .12), 0 4px 12px -6px rgb(var(--c-primary-dark) / .28); }
+
+.blog-chip {
+  border-color: rgb(var(--c-border)); background-color: #fff; color: rgb(var(--c-text));
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .9), 0 1px 2px rgb(var(--c-primary-dark) / .05);
+  transition: background-color 280ms var(--ease-out), border-color 280ms var(--ease-out), color 280ms var(--ease-out), box-shadow 280ms var(--ease-out);
+  scroll-snap-align: start;
+}
+.blog-chip[aria-pressed="true"] {
+  border-color: rgb(var(--c-primary)); color: #fff;
+  background-color: rgb(var(--c-primary)); background-image: linear-gradient(180deg, rgb(255 255 255 / .10), rgb(255 255 255 / 0) 60%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .18), 0 1px 2px rgb(var(--c-primary-dark) / .20), 0 6px 12px -8px rgb(var(--c-primary-dark) / .45);
+}
+@media (hover: hover) {
+  .blog-chip[aria-pressed="false"]:hover {
+    border-color: rgb(var(--c-primary) / .45); color: rgb(var(--c-primary)); background-color: rgb(var(--c-background) / .6);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / .9), 0 4px 10px -7px rgb(var(--c-primary-dark) / .28);
+  }
+}
+.blog-chip[aria-pressed="false"]:active { background-color: rgb(var(--c-background)); }
+
+/* Category row on small screens: chips scroll edge to edge, settle on a chip, and the row fades at both edges so it is clear there is more. */
+.blog-filters { scroll-snap-type: x proximity; scroll-padding-inline: 1rem; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; }
+@media (max-width: 1023.98px) {
+  .blog-filters { -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 1rem, #000 calc(100% - 1.5rem), transparent 100%); mask-image: linear-gradient(90deg, transparent 0, #000 1rem, #000 calc(100% - 1.5rem), transparent 100%); }
+}
+@media (prefers-reduced-motion: reduce) { .blog-search, .blog-chip { transition: none; } .blog-filters { scroll-snap-type: none; } }
+
+/* Forms (QuoteForm on /contact, service pages and the help drawer; QuickRequest in the hero and the home section).
+   One rule set for hover, focus and invalid, so the invalid state is never overridden by hover or focus: an invalid field keeps its red edge
+   in every state and only its focus ring changes colour. Base border colour (line / error / served-zip) still comes from the field's own classes. */
+@media (hover: hover) {
+  .form-control:hover:not(:focus):not([aria-invalid="true"]) { border-color: rgb(var(--c-primary) / .55); }
+}
+.form-control:focus { outline: none; border-color: rgb(var(--c-primary)); box-shadow: 0 0 0 3px rgb(var(--c-primary) / .12); }
+.form-control[aria-invalid="true"] { border-color: rgb(var(--c-error)); box-shadow: 0 0 0 1px rgb(var(--c-error) / .22); }
+.form-control[aria-invalid="true"]:focus { border-color: rgb(var(--c-error)); box-shadow: 0 0 0 3px rgb(var(--c-error) / .16); }
+
+/* Feedback entrances: a short fade with a few pixels of travel, one curve for every message. */
+@keyframes form-feedback-in { from { opacity: 0; transform: translateY(-3px); } to { opacity: 1; transform: none; } }
+@keyframes form-success-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.form-feedback-in { animation: form-feedback-in 200ms var(--ease-out) both; }
+.form-success-in { animation: form-success-in 320ms var(--ease-out) both; }
+@media (prefers-reduced-motion: reduce) { .form-feedback-in, .form-success-in { animation: none; } .form-control { transition: none; } }
+
+@media (prefers-reduced-motion: reduce) {
+  ul[aria-label^="Customer reviews:"] figure:hover, .rv-slide:active .rv-figure, .rv-dot:active { transform: none !important; }
+}
+
+/* ---- Process timeline: visual finish (styling and effects only; steps, text, icons, order, layout, sizes and the lighting logic in Timeline.tsx are unchanged) ----
+   The rail, the phone connectors and the nodes share one palette (brand brick over warm grey), one edge treatment and one easing curve (--tl-ease).
+   Line timing is still linear and measured from the node positions, so each node lights exactly as the line reaches it. */
+.process-list { --tl-ease: var(--ease-out); }
+
+/* Rail (desktop) and connectors (phones): a quiet warm track, and a fill with a soft tonal gradient */
+.process-list > span[aria-hidden]:not(.process-rail) { background: linear-gradient(90deg, rgb(var(--c-border)) 0%, rgb(var(--c-border) / .75) 50%, rgb(var(--c-border)) 100%); }
+.process-rail { background: linear-gradient(90deg, rgb(var(--c-primary) / .82) 0%, rgb(var(--c-primary)) 40%, rgb(var(--c-primary-dark)) 100%); position: absolute; }
+.process-link { background: linear-gradient(180deg, rgb(var(--c-border)), rgb(var(--c-border) / .75)); }
+.process-link::after { background: linear-gradient(180deg, rgb(var(--c-primary) / .85), rgb(var(--c-primary))); }
+
+/* A short, soft leading edge that exists only while the line is drawing (opacity animation ends at 0, so nothing is left behind). */
+.process-rail::after { content: ''; position: absolute; right: 0; top: 50%; width: 36px; height: 3px; transform: translateY(-50%); border-radius: 9999px; pointer-events: none; opacity: 0;
+  background: linear-gradient(90deg, rgb(var(--c-primary) / 0), rgb(var(--c-primary) / .55)); filter: blur(1.5px); }
+
+/* Nodes: fine double edge (white gap + brand ring), light inner highlight and a soft base shadow; hover and press keep the existing red fill */
+.process-node {
+  box-shadow: 0 0 0 4px #fff, 0 0 0 5px rgb(var(--c-primary) / .26), inset 0 1px 0 rgb(255 255 255 / .9), inset 0 -2px 3px rgb(var(--c-primary) / .07), 0 6px 12px -6px rgb(var(--c-primary-dark) / .28);
+  transition: background-color 320ms var(--tl-ease), color 320ms var(--tl-ease), box-shadow 320ms var(--tl-ease), opacity 320ms var(--tl-ease);
+}
+.process-step:last-child .process-node {
+  box-shadow: 0 0 0 4px #fff, 0 0 0 5px rgb(var(--c-primary) / .40), inset 0 1px 0 rgb(255 255 255 / .22), inset 0 -2px 3px rgb(0 0 0 / .14), 0 8px 14px -6px rgb(var(--c-primary-dark) / .45);
+}
+.process-node .process-icon { transition: color 320ms var(--tl-ease), transform 320ms var(--tl-ease); }
+.process-node > span { box-shadow: 0 0 0 2px #fff, 0 1px 3px rgb(20 7 5 / .28); letter-spacing: 0; }
+.process-body { transition: transform 320ms var(--tl-ease); }
+.process-step h3 { transition: color 320ms var(--tl-ease); }
+.process-step p { transition: color 320ms var(--tl-ease); }
+
+@media (hover: hover) {
+  .process-step:hover .process-node {
+    box-shadow: 0 0 0 4px #fff, 0 0 0 5px rgb(var(--c-primary) / .55), inset 0 1px 0 rgb(255 255 255 / .25), inset 0 -2px 3px rgb(0 0 0 / .16), 0 10px 16px -8px rgb(var(--c-primary-dark) / .50);
+  }
+  .process-step:hover h3 { color: rgb(var(--c-primary)) !important; }
+}
+@media (hover: none) {
+  .process-step:active .process-node { box-shadow: 0 0 0 4px #fff, 0 0 0 5px rgb(var(--c-primary) / .55), inset 0 1px 0 rgb(255 255 255 / .25), inset 0 -2px 3px rgb(0 0 0 / .16), 0 6px 12px -6px rgb(var(--c-primary-dark) / .45); }
+}
+
+/* While drawing: the line carries a very faint glow that fades out as it finishes; each node settles with a small soft ring (no bounce, no scale). */
+@keyframes process-rail-glow { 0% { box-shadow: 0 0 0 rgb(var(--c-primary) / 0); } 15%, 85% { box-shadow: 0 0 6px rgb(var(--c-primary) / .30); } 100% { box-shadow: 0 0 0 rgb(var(--c-primary) / 0); } }
+@keyframes process-head { 0% { opacity: 0; } 12% { opacity: 1; } 88% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes process-ring { from { box-shadow: 0 0 0 0 rgb(var(--c-primary) / .20); } to { box-shadow: 0 0 0 9px rgb(var(--c-primary) / 0); } }
+@media (prefers-reduced-motion: no-preference) {
+  .process-list.is-lit .process-rail {
+    animation: process-rail var(--rail-dur, 1500ms) linear var(--rail-delay, 200ms) backwards, process-rail-glow var(--rail-dur, 1500ms) linear var(--rail-delay, 200ms) backwards;
+  }
+  .process-list.is-lit .process-rail::after { animation: process-head var(--rail-dur, 1500ms) linear var(--rail-delay, 200ms) backwards; }
+  .process-list.is-lit .process-node { animation: process-light 560ms var(--tl-ease) var(--lit-delay, 200ms) backwards; }
+  .process-list.is-lit .process-step:last-child .process-node { animation-name: process-light-last; }
+  .process-list.is-lit .process-node::after { animation: process-ring 1000ms var(--tl-ease) var(--lit-delay, 200ms) backwards; }
+}
+
+/* Hero background video: never show a native player affordance (iOS start-playback glyph, Chrome/Safari control panel). Decoration only. */
+.hero-video::-webkit-media-controls,
+.hero-video::-webkit-media-controls-panel,
+.hero-video::-webkit-media-controls-start-playback-button,
+.hero-video::-webkit-media-controls-overlay-play-button,
+.hero-video::-webkit-media-controls-enclosure { display: none !important; -webkit-appearance: none; opacity: 0 !important; pointer-events: none !important; }
+
+
+/* ==========================================================================
+   Hero finish (visual refinement only, scoped to `.hero-premium`).
+   Layout, sizes, copy, video and behaviour are untouched: this block only adds
+   lighting, depth and motion polish. Brand colours are the existing brick tokens.
+   ========================================================================== */
+
+/* 1. Cinematic grade: the existing scrims plus a faint warm key light (upper right, where the copper pipework sits) and a soft vignette.
+      The brick fade stays the TOP layer and the vignette sits under it, so the bottom edge is still exactly solid brick and joins the next section with no seam. */
+.hero-premium .hero-scrim { background-image:
+  linear-gradient(180deg, rgb(var(--c-primary-dark) / 0) 42%, rgb(var(--c-primary-dark) / .86) 80%, rgb(var(--c-primary-dark) / 1) 100%),
+  radial-gradient(90% 55% at 82% 22%, rgb(255 196 150 / .10), rgb(255 196 150 / 0) 70%),
+  radial-gradient(140% 100% at 50% 38%, rgb(20 7 5 / 0) 52%, rgb(20 7 5 / .34) 100%),
+  linear-gradient(180deg, rgb(34 12 9 / .70) 0%, rgb(34 12 9 / .56) 42%, rgb(34 12 9 / .44) 100%); }
+@media (min-width: 1024px) { .hero-premium .hero-scrim { background-image:
+  linear-gradient(180deg, rgb(var(--c-primary-dark) / 0) 56%, rgb(var(--c-primary-dark) / .62) 82%, rgb(var(--c-primary-dark) / 1) 100%),
+  radial-gradient(55% 60% at 74% 38%, rgb(255 196 150 / .10), rgb(255 196 150 / 0) 72%),
+  radial-gradient(130% 110% at 45% 42%, rgb(20 7 5 / 0) 55%, rgb(20 7 5 / .32) 100%),
+  linear-gradient(90deg, rgb(34 12 9 / .80) 0%, rgb(34 12 9 / .64) 38%, rgb(34 12 9 / .24) 68%, rgb(34 12 9 / .08) 100%); } }
+
+/* 2. Text contrast over the footage: a soft, wide shadow (no colour change) so the copy stays crisp on bright frames. */
+.hero-premium #hero-title { text-shadow: 0 1px 2px rgb(20 6 4 / .30), 0 10px 32px rgb(20 6 4 / .38); }
+.hero-premium section[aria-labelledby="hero-title"] p { text-shadow: 0 1px 2px rgb(20 6 4 / .38), 0 4px 18px rgb(20 6 4 / .32); }
+.hero-premium #quick-request > p { text-shadow: 0 1px 2px rgb(20 6 4 / .40), 0 3px 14px rgb(20 6 4 / .30); }
+
+/* 3. Callback form: layered, soft shadows, a fine edge and a faint top-lit surface. Same box, same padding. */
+.hero-premium .hero-form-card {
+  background-image: linear-gradient(180deg, #fff 0%, #fffcfa 100%);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / .9),
+    0 0 0 1px rgb(255 255 255 / .22),
+    0 1px 2px rgb(34 12 9 / .14),
+    0 8px 18px -6px rgb(34 12 9 / .24),
+    0 28px 56px -22px rgb(34 12 9 / .52);
+}
+
+/* 4. Buttons (hero only): inset highlight, layered shadow, one soft sheen on hover, a calm press. */
+.hero-premium a.btn-motion, .hero-premium button[type="submit"].btn-motion {
+  background-size: 260% 100%; background-position: 130% 0; background-repeat: no-repeat;
+  transition: background-color var(--dur-base) var(--ease-out), border-color var(--dur-base) var(--ease-out), color var(--dur-base) var(--ease-out),
+    box-shadow var(--dur-base) var(--ease-out), transform var(--dur-base) var(--ease-out), background-position .9s cubic-bezier(.22,.61,.36,1);
+}
+/* white: Call Now */
+.hero-premium a.btn-motion.bg-white {
+  background-image: linear-gradient(115deg, rgb(255 255 255 / 0) 38%, rgb(143 51 40 / .07) 50%, rgb(255 255 255 / 0) 62%), linear-gradient(180deg, #fff, #fbf6f2);
+  box-shadow: inset 0 1px 0 #fff, 0 1px 2px rgb(20 6 4 / .22), 0 10px 22px -10px rgb(20 6 4 / .55);
+}
+/* white button has two layers (sheen + base): only the sheen is oversized, the base fills the button */
+.hero-premium a.btn-motion.bg-white { background-size: 260% 100%, 100% 100%; background-position: 130% 0, 0 0; }
+/* brick: form submit */
+.hero-premium button[type="submit"].btn-motion {
+  background-image: linear-gradient(115deg, rgb(255 255 255 / 0) 38%, rgb(255 255 255 / .16) 50%, rgb(255 255 255 / 0) 62%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .22), inset 0 -1px 0 rgb(0 0 0 / .12), 0 1px 2px rgb(34 12 9 / .30), 0 10px 20px -10px rgb(112 40 32 / .65);
+}
+/* glass outline: Request a Callback (desktop) */
+.hero-premium a.btn-motion.border-white\/80 {
+  -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .16), 0 8px 18px -10px rgb(20 6 4 / .6);
+}
+@media (hover: hover) {
+  .hero-premium a.btn-motion:hover, .hero-premium button[type="submit"].btn-motion:hover { background-position: -30% 0; }
+  .hero-premium a.btn-motion.bg-white:hover { background-position: -30% 0, 0 0; }
+  .hero-premium a.btn-motion.bg-white:hover { box-shadow: inset 0 1px 0 #fff, 0 2px 4px rgb(20 6 4 / .22), 0 16px 28px -10px rgb(20 6 4 / .6); }
+  .hero-premium button[type="submit"].btn-motion:hover { box-shadow: inset 0 1px 0 rgb(255 255 255 / .26), inset 0 -1px 0 rgb(0 0 0 / .14), 0 2px 4px rgb(34 12 9 / .30), 0 14px 26px -10px rgb(112 40 32 / .75); }
+}
+.hero-premium a.btn-motion:active, .hero-premium button[type="submit"].btn-motion:active { box-shadow: inset 0 1px 3px rgb(20 6 4 / .22), 0 1px 2px rgb(20 6 4 / .2); }
+
+/* 5. Very slow background drift: transform only (compositor, no layout), poster and video move together so the fade-in never shows a jump.
+      The wrapper clips it, so nothing outside the hero moves. */
+@media (prefers-reduced-motion: no-preference) {
+  .hero-premium .hero-bg > img, .hero-premium .hero-bg > video {
+    transform-origin: 56% 42%; will-change: transform;
+    animation: hero-drift 48s ease-in-out infinite alternate;
+  }
+  @keyframes hero-drift { from { transform: scale(1); } to { transform: scale(1.05); } }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero-premium a.btn-motion, .hero-premium button[type="submit"].btn-motion { transition-duration: 0s; background-position: 130% 0; }
+  .hero-premium a.btn-motion.bg-white { background-position: 130% 0, 0 0; }
+}
+
+/* ==========================================================================
+   Header and navigation finish (styling only, everything scoped to `.header-shell`).
+   Layout, sizes, labels, links, colours and behaviour are untouched. One easing curve (--ease-out) and a short
+   set of durations (150 / 240 / 280 / 380 ms) run through the whole bar, dropdowns, call button and mobile drawer.
+   ========================================================================== */
+
+/* 1. Sticky bar: bar height, logo scale and the spacer under it share ONE duration and curve so they move as a single gesture;
+      the shadow fades over its own, slightly longer curve (below). Rest and stuck shadows have the same three layers, so they interpolate cleanly. */
+.header-shell { transition: box-shadow 340ms cubic-bezier(.4, 0, .2, 1), margin-bottom 280ms var(--ease-out); }
+.header-shell .header-bar { transition: height 280ms var(--ease-out); }
+.header-shell .header-logo { transition: transform 280ms var(--ease-out); }
+/*    The shadow is soft and layered (tight contact, mid, wide ambient) with no hard hairline. Both states use the SAME three layers, the same warm tint and
+      the same geometry; only the alpha changes, so it fades in and out in place instead of morphing. It eases in and out over 340ms (slightly longer than
+      the bar's 280ms) so it settles after the bar does and never pops. Only box-shadow is animated: no transform, opacity or will-change is added to the
+      bar, so the logo and navigation text stay crisp and nothing shifts. */
+.header-shell:not([data-stuck]) { box-shadow: 0 1px 2px rgb(34 12 9 / 0), 0 4px 12px -4px rgb(34 12 9 / 0), 0 12px 24px -12px rgb(34 12 9 / 0); }
+.header-shell[data-stuck]       { box-shadow: 0 1px 2px rgb(34 12 9 / .10), 0 4px 12px -4px rgb(34 12 9 / .12), 0 12px 24px -12px rgb(34 12 9 / .16); }
+
+/* 2. Desktop navigation. Hover: the underline draws in from the left and leaves to the right (one smooth sweep), the tint is a touch softer,
+      pressing gives a very small settle. The current page / open menu keeps its full underline. */
+.header-shell nav[aria-label="Main"] > ul > li > :is(a, button) {
+  transition: background-color 150ms var(--ease-out), color 150ms var(--ease-out), transform 150ms var(--ease-out);
+}
+.header-shell nav[aria-label="Main"] > ul > li > :is(a, button)::after {
+  transform-origin: right center;
+  transition: transform 380ms cubic-bezier(.65, 0, .35, 1), opacity 240ms var(--ease-out);
+}
+.header-shell nav[aria-label="Main"] > ul > li > :is(a, button):is(:hover, :focus-visible, [aria-expanded="true"])::after { transform-origin: left center; }
+.header-shell nav[aria-label="Main"] > ul > li > :is(a, button):hover { background-color: rgb(255 255 255 / .08); }
+.header-shell nav[aria-label="Main"] > ul > li > :is(a, button)[aria-expanded="true"] { background-color: rgb(255 255 255 / .1); }
+.header-shell nav[aria-label="Main"] > ul > li > :is(a, button):hover::after { opacity: .72; }
+.header-shell nav[aria-label="Main"] > ul > li > :is(a, button)[aria-current="page"]::after,
+.header-shell nav[aria-label="Main"] > ul > li > :is(a, button)[data-current]::after { opacity: 1; }
+.header-shell nav[aria-label="Main"] > ul > li > :is(a, button):active { transform: scale(.985); background-color: rgb(255 255 255 / .12); }
+.header-shell nav[aria-label="Main"] > ul > li > button svg { transition: transform 240ms var(--ease-out); }
+
+/* 3. Dropdown panels: a calm 240 ms fade and 6 px rise on the way in, a quicker 150 ms on the way out (closed panels are `inert`).
+      The card keeps its border and size; it gets layered, warm shadows and a faint top highlight. Links gain a thin brand bar and a 2 px
+      text shift on hover (padding only, so no box changes size). */
+.header-shell nav[aria-label="Main"] li > div.on-light {
+  transition-property: opacity, transform, visibility;
+  transition-duration: 240ms; transition-timing-function: var(--ease-out);
+}
+.header-shell nav[aria-label="Main"] li > div.on-light[inert] { transition-duration: 150ms; }
+.header-shell nav[aria-label="Main"] li > div.on-light > div {
+  box-shadow: inset 0 1px 0 #fff, 0 0 0 1px rgb(112 40 32 / .04), 0 2px 4px rgb(34 12 9 / .06), 0 12px 24px -8px rgb(34 12 9 / .16), 0 32px 56px -24px rgb(34 12 9 / .28);
+}
+.header-shell nav[aria-label="Main"] li > div.on-light a {
+  transition: background-color 150ms var(--ease-out), color 150ms var(--ease-out), padding-left 200ms var(--ease-out), background-size 220ms var(--ease-out);
+  background-image: linear-gradient(rgb(var(--c-primary)), rgb(var(--c-primary))); background-repeat: no-repeat; background-position: left center; background-size: 2px 0%;
+}
+.header-shell nav[aria-label="Main"] li > div.on-light a:hover,
+.header-shell nav[aria-label="Main"] li > div.on-light a[aria-current="page"] { background-size: 2px 55%; }
+.header-shell nav[aria-label="Main"] li > div.on-light a:hover { padding-left: .625rem; }
+.header-shell nav[aria-label="Main"] li > div.on-light a:active { background-color: rgb(var(--c-background)); }
+
+/* 4. Call button (bar and drawer): a soft inset highlight, a single sheen on hover, a slightly deeper shadow, and a tactile press.
+      The existing hover lift and 0.98 press scale (.btn-motion) stay. */
+.header-shell a.btn-motion { background-size: 260% 100%; background-position: 130% 0; background-repeat: no-repeat; transition: background-color 150ms var(--ease-out), box-shadow 240ms var(--ease-out), transform 240ms var(--ease-out), filter 240ms var(--ease-out), background-position 800ms cubic-bezier(.22, .61, .36, 1); }
+.header-shell a.btn-motion.bg-cream {
+  background-image: linear-gradient(115deg, rgb(255 255 255 / 0) 38%, rgb(255 255 255 / .75) 50%, rgb(255 255 255 / 0) 62%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .7), 0 1px 2px rgb(20 6 4 / .22);
+}
+.header-shell a.btn-motion.bg-primary {
+  background-image: linear-gradient(115deg, rgb(255 255 255 / 0) 38%, rgb(255 255 255 / .14) 50%, rgb(255 255 255 / 0) 62%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .2), 0 1px 2px rgb(34 12 9 / .3);
+}
+@media (hover: hover) {
+  .header-shell a.btn-motion:hover { background-position: -30% 0; }
+  .header-shell a.btn-motion.bg-cream:hover { filter: brightness(.97); box-shadow: inset 0 1px 0 rgb(255 255 255 / .7), 0 2px 4px rgb(20 6 4 / .22), 0 10px 18px -8px rgb(20 6 4 / .55); }
+  .header-shell a.btn-motion.bg-primary:hover { box-shadow: inset 0 1px 0 rgb(255 255 255 / .24), 0 2px 4px rgb(34 12 9 / .3), 0 10px 18px -8px rgb(112 40 32 / .6); }
+}
+.header-shell a.btn-motion:active { box-shadow: inset 0 2px 4px rgb(20 6 4 / .22), 0 1px 1px rgb(20 6 4 / .15); filter: none; }
+
+/* 5. Mobile: the menu button settles when pressed and the close icon eases in; the drawer slides a little slower in than out; accordion
+      rows open with a fade; sub-links share the desktop hover treatment. Layout and behaviour are the existing ones. */
+.header-shell button[aria-controls="site-menu"] { transition: background-color 150ms var(--ease-out), border-color 150ms var(--ease-out), transform 150ms var(--ease-out); }
+.header-shell button[aria-controls="site-menu"]:active { transform: scale(.95); }
+.header-shell button[aria-controls="site-menu"][aria-expanded="true"] { border-color: rgb(255 255 255 / .55); }
+.header-shell button[aria-controls="site-menu"][aria-expanded="true"] svg { animation: hdr-icon-in 220ms var(--ease-out) both; }
+@keyframes hdr-icon-in { from { opacity: 0; transform: rotate(-45deg) scale(.8); } to { opacity: 1; transform: none; } }
+
+/* Mobile drawer. Opening decelerates in (opacity settles a little ahead of the 8px slide); closing is shorter and uses an in-out curve so it
+   leaves quickly without lingering. `visibility` is given the longest duration so the exit always finishes before the panel is hidden.
+   The scrim fades on the same beat as the panel. Reduced motion is handled by the rule at the end of this block. */
+.header-shell #site-menu {
+  transition: opacity 240ms var(--ease-out), transform 340ms var(--ease-out), visibility 340ms linear;
+  box-shadow: 0 1px 2px rgb(34 12 9 / .06), 0 10px 18px -10px rgb(34 12 9 / .16), 0 26px 44px -22px rgb(34 12 9 / .24);
+}
+.header-shell #site-menu[inert] { transition: opacity 160ms cubic-bezier(.4, 0, .2, 1), transform 200ms cubic-bezier(.4, 0, .2, 1), visibility 200ms linear; }
+@media (min-width: 768px) {
+  /* Tablet panel hangs from the right: the soft shadow falls to the left and below, never above (it would sit under the header). */
+  .header-shell #site-menu { box-shadow: 0 1px 2px rgb(34 12 9 / .06), -10px 10px 24px -12px rgb(34 12 9 / .16), 0 24px 40px -20px rgb(34 12 9 / .22); }
+}
+.header-shell div[aria-hidden="true"].fixed { transition-duration: 300ms; transition-timing-function: var(--ease-out); }
+.header-shell div[aria-hidden="true"].fixed.invisible { transition-duration: 200ms; transition-timing-function: cubic-bezier(.4, 0, .2, 1); }
+
+/* Accordion: the panel height, the chevron and its colour all run 300ms on one curve, so a section opens as a single gesture.
+   The links fade in just after the height starts moving and fade out quickly before it collapses (no text squashed mid-close). */
+.header-shell #site-menu div[id^="m-"] { transition-duration: 300ms; transition-timing-function: var(--ease-out); }
+.header-shell #site-menu div[id^="m-"] > div > div { opacity: 0; transition: opacity 140ms var(--ease-out); }
+.header-shell #site-menu div[id^="m-"] > div > div:not([inert]) { opacity: 1; transition: opacity 220ms var(--ease-out) 80ms; }
+.header-shell #site-menu button svg { transition: transform 300ms var(--ease-out), color 300ms var(--ease-out); }
+.header-shell #site-menu button[aria-expanded="true"] svg { color: rgb(var(--c-primary)); }
+
+/* Links. Active page: a 3px brick bar (56% of the row), a faint brick wash and brick text, all inside the row's own box, so nothing shifts.
+   Hover (pointer devices only) previews the same bar at about half height and nudges sub-links 2px, so "current" always reads as the stronger state. */
+.header-shell #site-menu :is(a, button):not(.btn-motion) { transition: background-color 150ms var(--ease-out), color 150ms var(--ease-out), padding-left 200ms var(--ease-out), background-size 220ms var(--ease-out); }
+.header-shell #site-menu a:not(.btn-motion) { background-image: linear-gradient(rgb(var(--c-primary)), rgb(var(--c-primary))); background-repeat: no-repeat; background-position: left center; background-size: 3px 0%; }
+.header-shell #site-menu a[aria-current="page"]:not(.btn-motion) { background-color: rgb(var(--c-primary) / .08); background-size: 3px 56%; }
+@media (hover: hover) {
+  .header-shell #site-menu div[id^="m-"] a:not(.btn-motion):hover { padding-left: 1.4rem; background-size: 3px 32%; }
+  .header-shell #site-menu div[id^="m-"] a[aria-current="page"]:not(.btn-motion):hover { background-size: 3px 56%; }
+}
+.header-shell #site-menu :is(a, button):not(.btn-motion):active { background-color: rgb(var(--c-background)); }
+
+@media (prefers-reduced-motion: reduce) {
+  .header-shell, .header-shell *, .header-shell *::before, .header-shell *::after { transition-duration: 0s !important; animation: none !important; transition-delay: 0s !important; }
+  .header-shell a.btn-motion { background-position: 130% 0; }
+}
+
+/* ───────────────────────── Danika service icon family (see components/icons/DanikaIcon.tsx) ─────────────────────────
+   Brand colours only: white linework, #F5F2EF (--c-background) focal detail, #702820 (--c-primary-dark) cut-outs. */
+.dk { overflow: visible; stroke-width: var(--dk-sw, 2.4); }
+.dk path, .dk circle, .dk rect { vector-effect: none; }
+.dk .f  { fill: #fff; fill-opacity: .15; stroke: none; }
+.dk .t  { stroke-width: calc(var(--dk-sw, 2.4) * .75); }
+.dk .w  { stroke-width: calc(var(--dk-sw, 2.4) * 1.3); }
+.dk .a  { fill: rgb(var(--c-background)); stroke: none; }
+.dk .as { stroke: rgb(var(--c-background)); }
+.dk .k  { fill: rgb(var(--c-primary-dark)); stroke: none; }
+.dk .d  { stroke: rgb(var(--c-primary-dark)); stroke-width: calc(var(--dk-sw, 2.4) * .75); }
+.dk .g  { fill: #fff; fill-opacity: .55; stroke: none; }
+
+.dk-tile {
+  background-image: linear-gradient(150deg, rgb(255 255 255 / .14), rgb(255 255 255 / 0) 52%, rgb(var(--c-primary-dark) / .28));
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / .16), inset 0 -7px 12px -6px rgb(var(--c-primary-dark) / .55), 0 1px 2px rgb(var(--c-primary-dark) / .22);
+  transition: box-shadow var(--dur-base) var(--ease-out), background-color var(--dur-base) var(--ease-out);
+}
+.dk .m { transform-box: fill-box; transform-origin: center; transition: transform .5s var(--ease-out); }
+.dk .m-jet { transform-origin: 0% 50%; }
+.dk .m-needle { transform-box: view-box; transform-origin: 24px 23px; }
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  :is(.group, .svc-card):is(:hover, :focus-within) .dk-tile { background-color: rgb(var(--c-primary-dark)); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .24), inset 0 -7px 12px -6px rgb(0 0 0 / .35), 0 3px 8px rgb(var(--c-primary-dark) / .28); }
+  :is(.group, .svc-card):is(:hover, :focus-within) .dk .m-drip   { transform: translateY(2.2px); }
+  :is(.group, .svc-card):is(:hover, :focus-within) .dk .m-rise   { transform: translateY(-2px); }
+  :is(.group, .svc-card):is(:hover, :focus-within) .dk .m-pulse  { transform: scale(1.14); }
+  :is(.group, .svc-card):is(:hover, :focus-within) .dk .m-spin   { transform: rotate(45deg); transition-duration: .8s; }
+  :is(.group, .svc-card):is(:hover, :focus-within) .dk .m-flow   { transform: translateX(2px); }
+  :is(.group, .svc-card):is(:hover, :focus-within) .dk .m-jet    { transform: scaleX(1.12); }
+  :is(.group, .svc-card):is(:hover, :focus-within) .dk .m-turn   { transform: rotate(90deg); }
+  :is(.group, .svc-card):is(:hover, :focus-within) .dk .m-scan   { transform: translate(1.5px, 1.5px); }
+  :is(.group, .svc-card):is(:hover, :focus-within) .dk .m-plug   { transform: translateX(3px); }
+  :is(.group, .svc-card):is(:hover, :focus-within) .dk .m-press  { transform: translateY(1.2px); }
+  :is(.group, .svc-card):is(:hover, :focus-within) .dk .m-needle { transform: rotate(55deg); }
+}
